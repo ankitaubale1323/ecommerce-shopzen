@@ -1,0 +1,64 @@
+╔══════════════════════════════════════════════════════════════╗
+║           ShopZen Deployed Successfully! 🎉                  ║
+╚══════════════════════════════════════════════════════════════╝
+
+Release   : {{ .Release.Name }}
+Namespace : {{ include "shopzen.namespace" . }}
+Version   : {{ .Chart.AppVersion }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🌐  Application URL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+{{- if .Values.ingress.enabled }}
+{{- if .Values.ingress.tls.enabled }}
+  App:  https://{{ .Values.ingress.host }}
+  API:  https://{{ .Values.ingress.host }}/api
+{{- else }}
+  App:  http://{{ .Values.ingress.host }}
+  API:  http://{{ .Values.ingress.host }}/api
+{{- end }}
+{{- end }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔍  Check Status
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  # View all pods
+  kubectl get pods -n {{ include "shopzen.namespace" . }}
+
+  # View services
+  kubectl get svc -n {{ include "shopzen.namespace" . }}
+
+  # View ingress + external IP
+  kubectl get ingress -n {{ include "shopzen.namespace" . }}
+
+  # View HPA (auto-scaling)
+  kubectl get hpa -n {{ include "shopzen.namespace" . }}
+
+  # View MongoDB PVCs (persistent storage)
+  kubectl get pvc -n {{ include "shopzen.namespace" . }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📋  View Logs
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  kubectl logs -f deployment/{{ .Values.backend.name }} -n {{ include "shopzen.namespace" . }}
+  kubectl logs -f deployment/{{ .Values.frontend.name }} -n {{ include "shopzen.namespace" . }}
+  kubectl logs -f statefulset/{{ .Values.mongodb.name }} -n {{ include "shopzen.namespace" . }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔄  Upgrade / Rollback
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  # Upgrade to new image
+  helm upgrade {{ .Release.Name }} ./shopzen \
+    --set backend.image.tag=v2.0 \
+    --set frontend.image.tag=v2.0 \
+    -n {{ include "shopzen.namespace" . }}
+
+  # Rollback to previous version
+  helm rollback {{ .Release.Name }} -n {{ include "shopzen.namespace" . }}
+
+  # View release history
+  helm history {{ .Release.Name }} -n {{ include "shopzen.namespace" . }}

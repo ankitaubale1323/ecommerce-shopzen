@@ -1,0 +1,34 @@
+# ── App ConfigMap ─────────────────────────────────────────────────
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shopzen-app-config
+  namespace: {{ include "shopzen.namespace" . }}
+  labels:
+    {{- include "shopzen.labels" . | nindent 4 }}
+data:
+  NODE_ENV: {{ .Values.backend.env.NODE_ENV | quote }}
+  PORT: {{ .Values.backend.env.PORT | quote }}
+
+---
+# ── MongoDB Init Script ConfigMap ────────────────────────────────
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shopzen-mongodb-init
+  namespace: {{ include "shopzen.namespace" . }}
+  labels:
+    {{- include "shopzen.labels" . | nindent 4 }}
+    component: mongodb
+data:
+  init.js: |
+    db = db.getSiblingDB({{ .Values.mongodb.auth.database | quote }});
+    db.createUser({
+      user: {{ .Values.mongodb.auth.appUsername | quote }},
+      pwd: {{ .Values.mongodb.auth.appPassword | quote }},
+      roles: [{ role: 'readWrite', db: {{ .Values.mongodb.auth.database | quote }} }]
+    });
+    db.createCollection('users');
+    db.createCollection('products');
+    db.createCollection('orders');
+    print('ShopZen database initialized successfully');

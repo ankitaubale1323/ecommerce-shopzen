@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────────────────────────
+# Production Values — Override defaults for production deployment
+# Usage: helm install shopzen ./shopzen -f values-production.yaml
+# ─────────────────────────────────────────────────────────────────
+
+namespace: shopzen
+
+secrets:
+  jwtSecret: ""       # Set via --set secrets.jwtSecret="your-secret"
+  mongodbUri: ""      # Set via --set secrets.mongodbUri="your-uri"
+  jwtExpire: "7d"
+
+mongodb:
+  replicaCount: 1
+  auth:
+    rootUsername: admin
+    rootPassword: ""  # Set via --set mongodb.auth.rootPassword="pass"
+    database: ecommercezen
+  persistence:
+    size: 20Gi
+    storageClass: gp3
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+
+backend:
+  replicaCount: 2
+  image:
+    repository: YOUR_DOCKERHUB_USERNAME/shopzen-backend
+    tag: "latest"
+    pullPolicy: Always
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "500m"
+    limits:
+      memory: "1Gi"
+      cpu: "1000m"
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: YOUR_DOCKERHUB_USERNAME/shopzen-frontend
+    tag: "latest"
+    pullPolicy: Always
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+
+ingress:
+  enabled: true
+  host: shopzen.yourdomain.com   # ← Change this
+  tls:
+    enabled: true
+    clusterIssuer: letsencrypt-prod
+
+resourceQuota:
+  enabled: true

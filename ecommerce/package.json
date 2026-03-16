@@ -1,0 +1,15 @@
+{
+  "name": "shopzen-ecommerce",
+  "version": "1.0.0",
+  "description": "3-Tier E-Commerce App: React + Node.js + MongoDB",
+  "scripts": {
+    "install:all": "cd backend && npm install && cd ../frontend && npm install",
+    "seed": "cd backend && node seed.js",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "start:backend": "cd backend && npm start",
+    "build:frontend": "cd frontend && npm run build"
+  },
+  "author": "ShopZen",
+  "license": "MIT"
+}

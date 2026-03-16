@@ -1,0 +1,164 @@
+{{- if .Values.mongodb.enabled }}
+# ─────────────────────────────────────────────────────────────────
+# MongoDB StatefulSet
+# Why StatefulSet: stable pod names, per-pod PVC, ordered startup
+# ─────────────────────────────────────────────────────────────────
+
+# ── Headless Service — stable DNS for each pod ───────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.mongodb.name }}-headless
+  namespace: {{ include "shopzen.namespace" . }}
+  labels:
+    {{- include "shopzen.mongodbLabels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    app: shopzen
+    component: mongodb
+  ports:
+    - name: mongodb
+      port: {{ .Values.mongodb.service.port }}
+      targetPort: {{ .Values.mongodb.service.port }}
+
+---
+# ── ClusterIP Service — for app to connect ───────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.mongodb.name }}-svc
+  namespace: {{ include "shopzen.namespace" . }}
+  labels:
+    {{- include "shopzen.mongodbLabels" . | nindent 4 }}
+spec:
+  type: {{ .Values.mongodb.service.type }}
+  selector:
+    app: shopzen
+    component: mongodb
+  ports:
+    - name: mongodb
+      port: {{ .Values.mongodb.service.port }}
+      targetPort: {{ .Values.mongodb.service.port }}
+      protocol: TCP
+
+---
+# ── StatefulSet ───────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Values.mongodb.name }}
+  namespace: {{ include "shopzen.namespace" . }}
+  labels:
+    {{- include "shopzen.mongodbLabels" . | nindent 4 }}
+spec:
+  serviceName: {{ .Values.mongodb.name }}-headless
+  replicas: {{ .Values.mongodb.replicaCount }}
+  selector:
+    matchLabels:
+      app: shopzen
+      component: mongodb
+  updateStrategy:
+    type: RollingUpdate
+  podManagementPolicy: OrderedReady
+
+  template:
+    metadata:
+      labels:
+        {{- include "shopzen.mongodbLabels" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        fsGroup: 999
+        runAsUser: 999
+        runAsNonRoot: true
+
+      initContainers:
+        - name: fix-permissions
+          image: busybox:1.35
+          command: ["sh", "-c", "chown -R 999:999 /data/db"]
+          volumeMounts:
+            - name: mongodb-data
+              mountPath: /data/db
+          securityContext:
+            runAsUser: 0
+
+      containers:
+        - name: mongodb
+          image: "{{ .Values.mongodb.image.repository }}:{{ .Values.mongodb.image.tag }}"
+          imagePullPolicy: {{ .Values.mongodb.image.pullPolicy }}
+          ports:
+            - name: mongodb
+              containerPort: {{ .Values.mongodb.service.port }}
+
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: shopzen-mongodb-secret
+                  key: MONGO_INITDB_ROOT_USERNAME
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: shopzen-mongodb-secret
+                  key: MONGO_INITDB_ROOT_PASSWORD
+            - name: MONGO_INITDB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: shopzen-mongodb-secret
+                  key: MONGO_INITDB_DATABASE
+
+          volumeMounts:
+            - name: mongodb-data
+              mountPath: /data/db
+            - name: mongodb-init
+              mountPath: /docker-entrypoint-initdb.d
+
+          {{- if .Values.mongodb.livenessProbe.enabled }}
+          livenessProbe:
+            exec:
+              command:
+                - mongosh
+                - "--eval"
+                - "db.adminCommand('ping')"
+            initialDelaySeconds: {{ .Values.mongodb.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.mongodb.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.mongodb.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.mongodb.livenessProbe.failureThreshold }}
+          {{- end }}
+
+          {{- if .Values.mongodb.readinessProbe.enabled }}
+          readinessProbe:
+            exec:
+              command:
+                - mongosh
+                - "--eval"
+                - "db.adminCommand('ping')"
+            initialDelaySeconds: {{ .Values.mongodb.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.mongodb.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.mongodb.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.mongodb.readinessProbe.failureThreshold }}
+          {{- end }}
+
+          resources:
+            {{- toYaml .Values.mongodb.resources | nindent 12 }}
+
+      volumes:
+        - name: mongodb-init
+          configMap:
+            name: shopzen-mongodb-init
+
+  # Each pod gets its own PVC: mongodb-data-mongodb-0, mongodb-data-mongodb-1
+  volumeClaimTemplates:
+    - metadata:
+        name: mongodb-data
+        labels:
+          {{- include "shopzen.mongodbLabels" . | nindent 10 }}
+      spec:
+        accessModes:
+          - {{ .Values.mongodb.persistence.accessMode }}
+        storageClassName: {{ .Values.mongodb.persistence.storageClass }}
+        resources:
+          requests:
+            storage: {{ .Values.mongodb.persistence.size }}
+{{- end }}

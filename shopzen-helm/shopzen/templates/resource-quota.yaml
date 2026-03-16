@@ -1,0 +1,44 @@
+{{- if .Values.resourceQuota.enabled }}
+# ── ResourceQuota — Total limits for the namespace ────────────────
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shopzen-resource-quota
+  namespace: {{ include "shopzen.namespace" . }}
+  labels:
+    {{- include "shopzen.labels" . | nindent 4 }}
+spec:
+  hard:
+    requests.cpu: {{ .Values.resourceQuota.hard.requestsCpu | quote }}
+    requests.memory: {{ .Values.resourceQuota.hard.requestsMemory | quote }}
+    limits.cpu: {{ .Values.resourceQuota.hard.limitsCpu | quote }}
+    limits.memory: {{ .Values.resourceQuota.hard.limitsMemory | quote }}
+    pods: {{ .Values.resourceQuota.hard.pods | quote }}
+    services: {{ .Values.resourceQuota.hard.services | quote }}
+    persistentvolumeclaims: {{ .Values.resourceQuota.hard.persistentvolumeclaims | quote }}
+
+---
+# ── LimitRange — Default limits per container ─────────────────────
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: shopzen-limit-range
+  namespace: {{ include "shopzen.namespace" . }}
+  labels:
+    {{- include "shopzen.labels" . | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "500m"
+        memory: "512Mi"
+      defaultRequest:
+        cpu: "100m"
+        memory: "128Mi"
+      max:
+        cpu: "2"
+        memory: "2Gi"
+      min:
+        cpu: "50m"
+        memory: "64Mi"
+{{- end }}

@@ -1,0 +1,217 @@
+# ─────────────────────────────────────────────────────────────────
+# ShopZen Helm Chart — Default Values
+# Override with: helm install shopzen . -f my-values.yaml
+#            or: helm install shopzen . --set key=value
+# ─────────────────────────────────────────────────────────────────
+
+# ── Global ────────────────────────────────────────────────────────
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: "gp3"
+
+# ── Namespace ─────────────────────────────────────────────────────
+namespace: shopzen
+
+# ── Secrets ───────────────────────────────────────────────────────
+secrets:
+  # These values are base64 encoded by Helm automatically
+  # Pass real values via --set secrets.jwtSecret="your-secret"
+  jwtSecret: "shopzen_super_secret_jwt_key_change_in_production"
+  jwtExpire: "7d"
+  mongodbUri: ""   # Auto-generated from mongodb section if empty
+
+# ── MongoDB StatefulSet ───────────────────────────────────────────
+mongodb:
+  enabled: true
+  name: mongodb
+  image:
+    repository: mongo
+    tag: "7.0"
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1   # Set to 3 for replica set in production
+
+  auth:
+    rootUsername: admin
+    rootPassword: "adminStrongPassword123"
+    database: ecommercezen
+    appUsername: shopzenuser
+    appPassword: "shopzenStrongPassword123"
+
+  service:
+    type: ClusterIP
+    port: 27017
+
+  persistence:
+    enabled: true
+    storageClass: "gp3"
+    accessMode: ReadWriteOnce
+    size: 10Gi
+
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 20
+    timeoutSeconds: 10
+    failureThreshold: 3
+
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# ── Backend Deployment ────────────────────────────────────────────
+backend:
+  name: shopzen-backend
+  replicaCount: 2
+
+  image:
+    repository: YOUR_DOCKERHUB_USERNAME/shopzen-backend
+    tag: "latest"
+    pullPolicy: Always
+
+  service:
+    type: ClusterIP
+    port: 5000
+
+  env:
+    NODE_ENV: production
+    PORT: "5000"
+
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+  livenessProbe:
+    path: /api/health
+    port: 5000
+    initialDelaySeconds: 30
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    path: /api/health
+    port: 5000
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# ── Frontend Deployment ───────────────────────────────────────────
+frontend:
+  name: shopzen-frontend
+  replicaCount: 2
+
+  image:
+    repository: YOUR_DOCKERHUB_USERNAME/shopzen-frontend
+    tag: "latest"
+    pullPolicy: Always
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+  livenessProbe:
+    path: /health
+    port: 80
+    initialDelaySeconds: 10
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    path: /health
+    port: 80
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# ── Ingress ───────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  host: shopzen.example.com   # ← Change to your domain
+
+  tls:
+    enabled: true
+    secretName: shopzen-tls-secret
+    clusterIssuer: letsencrypt-prod
+
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/limit-rps: "100"
+
+# ── StorageClass ──────────────────────────────────────────────────
+storageClass:
+  create: true
+  name: gp3
+  provisioner: ebs.csi.aws.com
+  parameters:
+    type: gp3
+    iops: "3000"
+    throughput: "125"
+    encrypted: "true"
+  reclaimPolicy: Retain
+  allowVolumeExpansion: true
+
+# ── Resource Quota ────────────────────────────────────────────────
+resourceQuota:
+  enabled: true
+  hard:
+    requestsCpu: "4"
+    requestsMemory: "4Gi"
+    limitsCpu: "8"
+    limitsMemory: "8Gi"
+    pods: "20"
+    services: "10"
+    persistentvolumeclaims: "10"
